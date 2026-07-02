@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Equipment Management</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+      padding: 30px;
+    }
+    h1 { text-align: center; color: #333; }
+    button {
+      margin: 5px;
+      padding: 10px 15px;
+      cursor: pointer;
+      border: none;
+      background-color: #007bff;
+      color: white;
+      border-radius: 5px;
+    }
+    button:hover { background-color: #0056b3; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      margin-top: 15px;
+    }
+    th, td {
+      padding: 10px;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    input, select {
+      margin: 5px;
+      padding: 5px;
+    }
+    .filters {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Equipment Master Management</h1>
+
+  <div class="filters">
+    <button onclick="loadEquipment()">🔄 Load All Equipment</button>
+
+    <div>
+      <input id="searchInput" placeholder="Search by name..." />
+      <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="Available">Available</option>
+        <option value="Not Available">Not Available</option>
+      </select>
+    </div>
+  </div>
+
+  <h3>Add Equipment</h3>
+  <input id="id" placeholder="ID">
+  <input id="name" placeholder="Name">
+  <input id="type" placeholder="Type">
+  <input id="rate" placeholder="Rate/Day">
+  <input id="status" placeholder="Status">
+  <input id="supplier" placeholder="Supplier ID">
+  <input id="date" placeholder="Purchase Date (YYYY-MM-DD)">
+  <button onclick="addEquipment()">Add</button>
+
+  <h3>Update Availability</h3>
+  <input id="updateId" placeholder="Equipment ID">
+  <input id="updateStatus" placeholder="New Status">
+  <button onclick="updateStatus()">Update</button>
+
+  <table id="equipTable">
+    <thead>
+      <tr>
+        <th>ID</th><th>Name</th><th>Type</th><th>Rate</th><th>Status</th><th>Supplier</th><th>Date</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+  let equipmentData = [];
+
+  // Fetch all data
+  async function loadEquipment() {
+    try {
+      const res = await fetch('/equipment');
+      const data = await res.json();
+      if (data.status === 'success') {
+        equipmentData = data.data;
+        filterTable(); // Apply current filters automatically
+      } else {
+        alert('Failed to load data');
+      }
+    } catch (err) {
+      console.error("Error loading equipment:", err);
+      alert("Error loading equipment!");
+    }
+  }
+
+  // Display table dynamically
+  function displayTable(data) {
+    const tbody = document.querySelector("#equipTable tbody");
+    tbody.innerHTML = "";
+    if (data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7">No results found</td></tr>`;
+      return;
+    }
+    data.forEach(eq => {
+      const row = `<tr>
+        <td>${eq.EQUIPMENT_ID}</td>
+        <td>${eq.EQUIPMENT_NAME}</td>
+        <td>${eq.EQUIPMENT_TYPE}</td>
+        <td>${eq.RENTAL_RATE_PER_DAY}</td>
+        <td>${eq.AVAILABILITY_STATUS}</td>
+        <td>${eq.SUPPLIER_ID}</td>
+        <td>${new Date(eq.PURCHASE_DATE).toLocaleDateString()}</td>
+      </tr>`;
+      tbody.innerHTML += row;
+    });
+  }
+
+  // Filter function for search + status
+  function filterTable() {
+    const searchVal = document.getElementById('searchInput').value.toLowerCase();
+    const statusVal = document.getElementById('statusFilter').value;
+
+    const filtered = equipmentData.filter(eq => {
+      const matchesName = eq.EQUIPMENT_NAME.toLowerCase().includes(searchVal);
+      const matchesStatus = statusVal ? eq.AVAILABILITY_STATUS === statusVal : true;
+      return matchesName && matchesStatus;
+    });
+
+    displayTable(filtered);
+  }
+
+  // Add equipment
+  async function addEquipment() {
+    try {
+      const newEquip = {
+        EQUIPMENT_ID: document.getElementById('id').value,
+        EQUIPMENT_NAME: document.getElementById('name').value,
+        EQUIPMENT_TYPE: document.getElementById('type').value,
+        RENTAL_RATE_PER_DAY: document.getElementById('rate').value,
+        AVAILABILITY_STATUS: document.getElementById('status').value,
+        SUPPLIER_ID: document.getElementById('supplier').value,
+        PURCHASE_DATE: document.getElementById('date').value
+      };
+
+      const res = await fetch('/equipment/add', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(newEquip)
+      });
+
+      const data = await res.json();
+      alert(data.message);
+      await loadEquipment(); // reload after adding
+    } catch (err) {
+      console.error("Error adding equipment:", err);
+      alert("Error adding equipment!");
+    }
+  }
+
+  // Update status
+  async function updateStatus() {
+    try {
+      const id = document.getElementById('updateId').value;
+      const newStatus = document.getElementById('updateStatus').value;
+
+      const res = await fetch(`/equipment/update/${id}`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ AVAILABILITY_STATUS: newStatus })
+      });
+
+      const data = await res.json();
+      alert(data.message);
+      await loadEquipment(); // reload after updating
+    } catch (err) {
+      console.error("Error updating status:", err);
+      alert("Error updating status!");
+    }
+  }
+
+  // Add live search + filter listeners
+  document.getElementById('searchInput').addEventListener('input', filterTable);
+  document.getElementById('statusFilter').addEventListener('change', filterTable);
+
+  // Load data initially
+  window.onload = loadEquipment;
+  </script>
+</body>
+</html>
